@@ -21,8 +21,8 @@ runs:
         spoke="${repo_name#spoke-}"
 
         account_key=$(az storage account keys list \
-          --resource-group RG-Core-SBX \
-          --account-name coresbxstorageaccount \
+          --resource-group RG-Core-SBX-SWC \
+          --account-name coresbxstorageswc \
           --query "[0].value" \
           --output tsv)
         if [[ -z "$account_key" || "$account_key" == "null" ]]; then
@@ -32,7 +32,7 @@ runs:
         echo "::add-mask::$account_key"
 
         state_exists=$(az storage blob exists \
-          --account-name coresbxstorageaccount \
+          --account-name coresbxstorageswc \
           --account-key "$account_key" \
           --container-name tfstate \
           --name "${spoke}.tfstate" \
@@ -45,7 +45,7 @@ runs:
 
         registry_file="${RUNNER_TEMP}/spokes-registry.json"
         az storage blob download \
-          --account-name coresbxstorageaccount \
+          --account-name coresbxstorageswc \
           --account-key "$account_key" \
           --container-name spokeregcontainer \
           --name spokes.json \

@@ -32,20 +32,28 @@ jobs:
           echo "spoke=$spoke" >> $GITHUB_ENV
           
           ACCOUNT_KEY=$(az storage account keys list \
-            --resource-group RG-Core-SBX \
-            --account-name coresbxstorageaccount \
+            --resource-group RG-Core-SBX-SWC \
+            --account-name coresbxstorageswc \
             --query "[0].value" \
             -o tsv)
 
-          az storage blob download \
-            --account-name coresbxstorageaccount \
+          registry_exists=$(az storage blob exists \
+            --account-name coresbxstorageswc \
             --account-key "$ACCOUNT_KEY" \
             --container-name spokeregcontainer \
             --name spokes.json \
-            --file spokes.json
-            
-          if [ ! -f spokes.json ]; then
-            echo '{}' > spokes.json
+            --query exists \
+            --output tsv)
+          if [[ "$registry_exists" == "true" ]]; then
+            az storage blob download \
+              --account-name coresbxstorageswc \
+              --account-key "$ACCOUNT_KEY" \
+              --container-name spokeregcontainer \
+              --name spokes.json \
+              --file spokes.json \
+              --output none
+          else
+            printf '{}\n' > spokes.json
           fi
           if jq -e --arg t "$spoke" '.[$t]' spokes.json > /dev/null; then
             echo "spoke already exists"
@@ -77,8 +85,8 @@ jobs:
       - name: Terraform Init
         run: |    
          terraform init -reconfigure \
-          -backend-config="resource_group_name=RG-Core-SBX" \
-          -backend-config="storage_account_name=coresbxstorageaccount" \
+          -backend-config="resource_group_name=RG-Core-SBX-SWC" \
+          -backend-config="storage_account_name=coresbxstorageswc" \
           -backend-config="container_name=tfstate" \
           -backend-config="key=${spoke}.tfstate"
           
@@ -161,11 +169,25 @@ jobs:
             --priority "$PRIORITY"
             
       - name: Commit Allocation Registry
+        shell: bash
         run: |
-         az storage blob upload \
-          --overwrite true \
-          --account-name coresbxstorageaccount \
-          --account-key "$ACCOUNT_KEY" \
-          --container-name spokeregcontainer \
-          --name spokes.json \
-          --file spokes.json
+          set -euo pipefail
+
+          account_key=$(az storage account keys list \
+            --resource-group RG-Core-SBX-SWC \
+            --account-name coresbxstorageswc \
+            --query "[0].value" \
+            --output tsv)
+          if [[ -z "$account_key" || "$account_key" == "null" ]]; then
+            echo "::error::Could not obtain the registry storage account key."
+            exit 1
+          fi
+          echo "::add-mask::$account_key"
+
+          az storage blob upload \
+            --overwrite true \
+            --account-name coresbxstorageswc \
+            --account-key "$account_key" \
+            --container-name spokeregcontainer \
+            --name spokes.json \
+            --file spokes.json
