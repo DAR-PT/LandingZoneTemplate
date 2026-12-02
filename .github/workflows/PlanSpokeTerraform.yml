@@ -38,8 +38,8 @@ jobs:
           SPOKE: ${{ steps.prepare.outputs.spoke }}
         run: |
           terraform init -input=false -reconfigure \
-            -backend-config="resource_group_name=RG-Core-SBX" \
-            -backend-config="storage_account_name=coresbxstorageaccount" \
+            -backend-config="resource_group_name=RG-Core-SBX-SWC" \
+            -backend-config="storage_account_name=coresbxstorageswc" \
             -backend-config="container_name=tfstate" \
             -backend-config="key=${SPOKE}.tfstate"
 

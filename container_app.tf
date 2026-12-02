@@ -1,5 +1,5 @@
 data "azurerm_container_app_environment" "shared" {
-  name                = "cae-shared-italynorth-sbx"
+  name                = "cae-shared-swc"
   resource_group_name = "RG-Hub-SBX"
 }
 

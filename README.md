@@ -5,25 +5,28 @@ and hub connectivity.
 
 ## Region for new deployments
 
-On 20 November 2026, the region for new spoke deployments was changed from
-North Europe to Italy North following Microsoft's recommendations.
+The landing-zone Terraform configuration is now deployed in Sweden Central.
+The successful Terraform Apply at `DAR-PT/dar-eu-sandbox-landing-zone` commit
+`e1ef172` reported no infrastructure drift on 2 December 2026.
 
 New repositories generated from this template create their resource group,
-spoke VNet and Container App in Italy North (`italynorth`). The app uses the parallel
-`cae-shared-italynorth-sbx` environment in `RG-Hub-SBX`.
+spoke VNet and Container App in Sweden Central (`swedencentral`). The app uses
+the shared `cae-shared-swc` environment in `RG-Hub-SBX`.
 
-**Prerequisite:** Review and deploy the separate Italy North Container Apps
-environment in the landing-zone repository before planning or creating an Italy
-North spoke. Check regional service availability, subscription capacity and
-permissions first. Review the full landing-zone plan carefully: other pending
-changes to shared infrastructure can affect existing spokes. No environment is
-created merely by generating a repository.
+**Prerequisite:** Verify that the shared Sweden Central Container Apps
+environment is available and that the subscription has the required regional
+service capacity and permissions before planning or creating a spoke. Review
+the landing-zone plan carefully: changes to shared infrastructure can affect
+existing spokes. Generating a repository does not create the shared environment.
 
-The existing hub, gateway, core services, DNS, storage and North Europe Container
-Apps environment remain in their current regions. Italy North spokes depend on
-the existing hub through cross-region peering and on its shared services;
-consider cross-region latency, transfer costs and availability. The example app
-uses external ingress; private endpoints or private ingress may need additional
+The hub, core services and gateway are configured for Sweden Central, while
+their resource groups retain their existing metadata locations. The previous
+North Europe Container Apps environment and existing North Europe spokes remain
+separate resources until deliberately migrated. Existing storage and workload
+resources are not migrated by this template. Sweden Central spokes depend on
+the shared hub and services; consider cross-region latency, transfer costs and
+availability for any dependencies that remain elsewhere. The example app uses
+external ingress; private endpoints or private ingress may need additional
 region-specific DNS and networking configuration.
 
 Existing cloned spoke repositories are not updated by changes to this template.
@@ -44,6 +47,15 @@ converts it to lowercase and uses it to create:
 | Container App | `certificationmanagement-app` |
 | Internal hostname | `certificationmanagement.dar.internal` |
 | Terraform state blob | `tfstate/certificationmanagement.tfstate` |
+
+Spoke Terraform state and the spoke allocation registry are stored in the
+`tfstate` and `spokeregcontainer` containers of storage account
+`coresbxstorageswc` in `RG-Core-SBX-SWC`. The infrastructure repository owns
+creation of these containers; the spoke workflows require them to exist. The
+allocation workflow starts with an empty registry if `spokes.json` is absent
+and saves it after setup succeeds. The cleanup workflow only bootstraps a
+missing registry when there are no spoke resource groups; if groups exist,
+restore the registry before cleanup to avoid losing allocations.
 
 The creation workflow derives the spoke name from the repository name by
 removing the `spoke-` prefix. Use a name that starts with a letter, ends with a

@@ -196,22 +196,39 @@ jobs:
           set -euo pipefail
 
           account_key=$(az storage account keys list \
-            --resource-group RG-Core-SBX \
-            --account-name coresbxstorageaccount \
+            --resource-group RG-Core-SBX-SWC \
+            --account-name coresbxstorageswc \
             --query "[0].value" \
             --output tsv)
-          if [[ -z "$account_key" ]]; then
+          if [[ -z "$account_key" || "$account_key" == "null" ]]; then
             echo "::error::Could not obtain the registry storage account key."
             exit 1
           fi
           echo "::add-mask::$account_key"
 
+          workdir=$(mktemp -d)
+          trap 'rm -rf "$workdir"' EXIT
+          az group list --query '[].name' --output json > "$workdir/groups.json"
+
           registry_args=(
-            --account-name coresbxstorageaccount
+            --account-name coresbxstorageswc
             --account-key "$account_key"
             --container-name spokeregcontainer
             --name spokes.json
           )
+          registry_exists=$(az storage blob exists "${registry_args[@]}" \
+            --query exists --output tsv)
+          if [[ "$registry_exists" != "true" ]]; then
+            if [[ -s spokes_to_delete.txt || -s spokes_to_reset.txt ]] \
+              || jq -e 'any(.[]; startswith("RG-Spoke-"))' "$workdir/groups.json" >/dev/null; then
+              echo "::error::The spoke registry is missing but this run found or processed spoke resources; restore the registry before cleanup."
+              exit 1
+            fi
+            printf '{}\n' > "$workdir/registry.json"
+            az storage blob upload "${registry_args[@]}" \
+              --overwrite false --file "$workdir/registry.json" --output none
+          fi
+
           etag=$(az storage blob show "${registry_args[@]}" \
             --query properties.etag --output tsv)
           if [[ -z "$etag" || "$etag" == "null" ]]; then
@@ -219,11 +236,8 @@ jobs:
             exit 1
           fi
 
-          workdir=$(mktemp -d)
-          trap 'rm -rf "$workdir"' EXIT
           az storage blob download "${registry_args[@]}" \
             --if-match "$etag" --file "$workdir/registry.json" --output none
-          az group list --query '[].name' --output json > "$workdir/groups.json"
 
           python3 scripts/reconcile_spoke_registry.py \
             "$workdir/registry.json" "$workdir/groups.json" "$workdir/reconciled.json"

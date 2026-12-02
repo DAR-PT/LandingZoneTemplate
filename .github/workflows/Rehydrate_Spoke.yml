@@ -52,8 +52,8 @@ jobs:
           echo "SPOKE=$spoke" >> "$GITHUB_ENV"
 
           account_key=$(az storage account keys list \
-            --resource-group RG-Core-SBX \
-            --account-name coresbxstorageaccount \
+            --resource-group RG-Core-SBX-SWC \
+            --account-name coresbxstorageswc \
             --query "[0].value" \
             --output tsv)
 
@@ -61,7 +61,7 @@ jobs:
           lease_acquired=false
           for attempt in {1..12}; do
             if az storage blob lease acquire \
-              --account-name coresbxstorageaccount \
+              --account-name coresbxstorageswc \
               --account-key "$account_key" \
               --container-name spokeregcontainer \
               --blob-name spokes.json \
@@ -84,7 +84,7 @@ jobs:
               return 0
             fi
             if ! az storage blob lease release \
-              --account-name coresbxstorageaccount \
+              --account-name coresbxstorageswc \
               --account-key "$account_key" \
               --container-name spokeregcontainer \
               --blob-name spokes.json \
@@ -97,7 +97,7 @@ jobs:
           trap 'if ! release_registry_lease; then echo "::error::Could not release the spoke registry lease."; exit 1; fi' EXIT
 
           az storage blob download \
-            --account-name coresbxstorageaccount \
+            --account-name coresbxstorageswc \
             --account-key "$account_key" \
             --container-name spokeregcontainer \
             --name spokes.json \
@@ -111,7 +111,7 @@ jobs:
           fi
 
           state_exists=$(az storage blob exists \
-            --account-name coresbxstorageaccount \
+            --account-name coresbxstorageswc \
             --account-key "$account_key" \
             --container-name tfstate \
             --name "${spoke}.tfstate" \
@@ -141,7 +141,7 @@ jobs:
 
           az storage blob upload \
             --overwrite true \
-            --account-name coresbxstorageaccount \
+            --account-name coresbxstorageswc \
             --account-key "$account_key" \
             --container-name spokeregcontainer \
             --name spokes.json \
@@ -168,8 +168,8 @@ jobs:
         if: steps.prepare.outputs.skip != 'true'
         run: |
           terraform init -reconfigure \
-            -backend-config="resource_group_name=RG-Core-SBX" \
-            -backend-config="storage_account_name=coresbxstorageaccount" \
+            -backend-config="resource_group_name=RG-Core-SBX-SWC" \
+            -backend-config="storage_account_name=coresbxstorageswc" \
             -backend-config="container_name=tfstate" \
             -backend-config="key=${SPOKE}.tfstate"
         shell: bash
