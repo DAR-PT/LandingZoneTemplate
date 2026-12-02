@@ -1,0 +1,14 @@
+- name: Test GH_PAT
+  shell: pwsh
+  env:
+    GH_TOKEN: ${{ secrets.GH_PAT }}
+  run: |
+    $login = gh api user --jq '.login'
+    if ($LASTEXITCODE -ne 0) { throw "PAT authentication failed." }
+    Write-Host "PAT authenticated as $login"
+
+    $repo = "copilot-pat-test-$env:GITHUB_RUN_ID"
+    gh repo create "DAR-PT/$repo" --private --template "DAR-PT/LandingZoneTemplate"
+    if ($LASTEXITCODE -ne 0) { throw "Repository creation failed." }
+
+    Write-Host "Created https://github.com/DAR-PT/$repo"
