@@ -138,8 +138,7 @@ jobs:
 
             retry az group delete \
               --name "$RG" \
-              --yes \
-              --no-wait
+              --yes
 
           done < spokes_to_delete.txt
 
