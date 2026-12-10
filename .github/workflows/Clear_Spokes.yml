@@ -218,14 +218,8 @@ jobs:
           registry_exists=$(az storage blob exists "${registry_args[@]}" \
             --query exists --output tsv)
           if [[ "$registry_exists" != "true" ]]; then
-            if [[ -s spokes_to_delete.txt || -s spokes_to_reset.txt ]] \
-              || jq -e 'any(.[]; startswith("RG-Spoke-"))' "$workdir/groups.json" >/dev/null; then
-              echo "::error::The spoke registry is missing but this run found or processed spoke resources; restore the registry before cleanup."
-              exit 1
-            fi
-            printf '{}\n' > "$workdir/registry.json"
-            az storage blob upload "${registry_args[@]}" \
-              --overwrite false --file "$workdir/registry.json" --output none
+            echo "::error::The spoke registry blob is missing; provision it through the infrastructure repository before running cleanup."
+            exit 1
           fi
 
           etag=$(az storage blob show "${registry_args[@]}" \

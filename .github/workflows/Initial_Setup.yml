@@ -44,17 +44,29 @@ jobs:
             --name spokes.json \
             --query exists \
             --output tsv)
-          if [[ "$registry_exists" == "true" ]]; then
-            az storage blob download \
-              --account-name coresbxstorageswc \
-              --account-key "$ACCOUNT_KEY" \
-              --container-name spokeregcontainer \
-              --name spokes.json \
-              --file spokes.json \
-              --output none
-          else
-            printf '{}\n' > spokes.json
+          if [[ "$registry_exists" != "true" ]]; then
+            echo "::error::The spoke registry blob is missing; provision it through the infrastructure repository before creating a spoke."
+            exit 1
           fi
+          registry_etag=$(az storage blob show \
+            --account-name coresbxstorageswc \
+            --account-key "$ACCOUNT_KEY" \
+            --container-name spokeregcontainer \
+            --name spokes.json \
+            --query properties.etag \
+            --output tsv)
+          if [[ -z "$registry_etag" || "$registry_etag" == "null" ]]; then
+            echo "::error::Could not obtain the spoke registry ETag."
+            exit 1
+          fi
+          az storage blob download \
+            --account-name coresbxstorageswc \
+            --account-key "$ACCOUNT_KEY" \
+            --container-name spokeregcontainer \
+            --name spokes.json \
+            --if-match "$registry_etag" \
+            --file spokes.json \
+            --output none
           if jq -e --arg t "$spoke" '.[$t]' spokes.json > /dev/null; then
             echo "spoke already exists"
             exit 1
@@ -190,4 +202,5 @@ jobs:
             --account-key "$account_key" \
             --container-name spokeregcontainer \
             --name spokes.json \
-            --file spokes.json
+            --file spokes.json \
+            --if-match "$registry_etag"
